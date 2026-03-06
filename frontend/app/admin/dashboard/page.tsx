@@ -16,25 +16,16 @@ import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/fire
 import { useRouter } from 'next/navigation';
 
 // ─── TYPES ──────────────────────────────────────────────────
-type Status = 'Open' | 'In Progress' | 'Resolved';
+type Status = 'Open' | 'In Progress' | 'Resolved' | 'Escalated' | 'Closed';
 type Priority = 'High' | 'Medium' | 'Low';
 
 interface TicketItem {
-    id: string; category: string; department: string; priority: Priority;
-    description: string; submittedAt: string; status: Status; image: string; sessionId: string;
+    _id: string; category: string; department: string; priority: Priority;
+    description: string; created_at: string; status: Status; image_url: string; user_id: string;
 }
 
 // ─── MOCK DATA ───────────────────────────────────────────────
-const MOCK_TICKETS: TicketItem[] = [
-    { id: 'TKT-001', category: 'Plumbing', department: 'Civil', priority: 'High', description: 'Water leaking from the 2nd floor bathroom ceiling near the main corridor. Puddle forming quickly.', submittedAt: '2025-03-06T09:14:00Z', status: 'Open', image: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400', sessionId: 'anon-001' },
-    { id: 'TKT-002', category: 'Electrical', department: 'Electrical', priority: 'High', description: 'Short circuit in Lab 3A causing lights to flicker. Burning smell noticed. Potential fire hazard.', submittedAt: '2025-03-06T10:30:00Z', status: 'In Progress', image: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400', sessionId: 'anon-002' },
-    { id: 'TKT-003', category: 'Cleanliness', department: 'Housekeeping', priority: 'Medium', description: 'Washrooms on Block C, 3rd floor not cleaned for 2 days. Unhygienic conditions.', submittedAt: '2025-03-06T11:00:00Z', status: 'Open', image: 'https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?w=400', sessionId: 'anon-003' },
-    { id: 'TKT-004', category: 'Network', department: 'IT', priority: 'Medium', description: 'WiFi not working in the entire library since morning. Students unable to access online resources.', submittedAt: '2025-03-06T11:45:00Z', status: 'Resolved', image: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400', sessionId: 'anon-004' },
-    { id: 'TKT-005', category: 'Furniture', department: 'Civil', priority: 'Low', description: 'Three chairs broken in Seminar Hall 2. Students forced to stand.', submittedAt: '2025-03-06T12:20:00Z', status: 'Open', image: 'https://images.unsplash.com/photo-1506439773649-6e0eb8cfb237?w=400', sessionId: 'anon-005' },
-    { id: 'TKT-006', category: 'Landscaping', department: 'Grounds', priority: 'Low', description: 'Tree branch fallen over the main pathway near Block D. Blocking access.', submittedAt: '2025-03-06T13:10:00Z', status: 'In Progress', image: 'https://images.unsplash.com/photo-1440342359743-84fcb8c21f21?w=400', sessionId: 'anon-006' },
-    { id: 'TKT-007', category: 'Electrical', department: 'Electrical', priority: 'High', description: 'Generator not working during power cuts. Exam hall completely dark during power outage.', submittedAt: '2025-03-06T14:00:00Z', status: 'Open', image: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=400', sessionId: 'anon-007' },
-    { id: 'TKT-008', category: 'Plumbing', department: 'Civil', priority: 'Medium', description: 'Water cooler in Block A not working for 3 days. Students drinking from taps.', submittedAt: '2025-03-06T09:55:00Z', status: 'Resolved', image: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400', sessionId: 'anon-008' },
-];
+const MOCK_TICKETS: TicketItem[] = [];
 
 const DEPARTMENTS = ['Electrical', 'Civil', 'Housekeeping', 'IT', 'Grounds'];
 
@@ -49,9 +40,12 @@ const statusConfig: Record<Status, { bg: string; text: string }> = {
     Open: { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-600 dark:text-blue-400' },
     'In Progress': { bg: 'bg-amber-50 dark:bg-amber-900/20', text: 'text-amber-600 dark:text-amber-400' },
     Resolved: { bg: 'bg-green-50 dark:bg-green-900/20', text: 'text-green-600 dark:text-green-400' },
+    Escalated: { bg: 'bg-red-50 dark:bg-red-900/20', text: 'text-red-600 dark:text-red-400' },
+    Closed: { bg: 'bg-gray-50 dark:bg-gray-900/20', text: 'text-gray-600 dark:text-gray-400' },
 };
 
 const relativeTime = (iso: string) => {
+    if (!iso) return 'Unknown';
     const diff = (Date.now() - new Date(iso).getTime()) / 1000;
     if (diff < 60) return 'just now';
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
@@ -59,12 +53,12 @@ const relativeTime = (iso: string) => {
 };
 
 function PriorityBadge({ priority }: { priority: Priority }) {
-    const c = priorityConfig[priority];
+    const c = priorityConfig[priority] || priorityConfig['Medium'];
     return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${c.bg} ${c.text}`}><span className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />{priority}</span>;
 }
 
 function StatusBadge({ status }: { status: Status }) {
-    const c = statusConfig[status];
+    const c = statusConfig[status] || statusConfig['Open'];
     return <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${c.bg} ${c.text}`}>{status}</span>;
 }
 
@@ -79,16 +73,18 @@ function TicketModal({ ticket, onClose, onUpdate }: { ticket: TicketItem; onClos
             <div className="bg-white dark:bg-[#0F1629] border border-gray-100 dark:border-white/10 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-white/10">
                     <div>
-                        <h2 className="text-lg font-bold text-[#0F172A] dark:text-white">{ticket.id}</h2>
+                        <h2 className="text-lg font-bold text-[#0F172A] dark:text-white">Ticket {ticket._id.slice(-6)}</h2>
                         <p className="text-sm text-[#94A3B8]">{ticket.category} · {ticket.department}</p>
                     </div>
                     <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-[#94A3B8] cursor-pointer"><X className="w-5 h-5" /></button>
                 </div>
                 <div className="p-6 space-y-5">
-                    <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={ticket.image} alt="Issue" className="w-full h-full object-cover" />
-                    </div>
+                    {ticket.image_url && (
+                        <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={ticket.image_url} alt="Issue" className="w-full h-full object-contain" />
+                        </div>
+                    )}
                     <div className="bg-blue-50/60 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5">
                         <p className="text-xs font-semibold text-[#0369A1] dark:text-[#38bdf8] uppercase tracking-wider mb-3">🤖 AI Classification</p>
                         <div className="grid grid-cols-3 gap-4">
@@ -102,8 +98,8 @@ function TicketModal({ ticket, onClose, onUpdate }: { ticket: TicketItem; onClos
                         <p className="text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">{ticket.description}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-4 text-xs text-[#94A3B8]">
-                        <p>Submitted: <span className="text-[#334155] dark:text-[#CBD5E1] font-medium">{new Date(ticket.submittedAt).toLocaleString()}</span></p>
-                        <p>Session: <span className="font-mono text-[#334155] dark:text-[#CBD5E1]">{ticket.sessionId}</span></p>
+                        <p>Submitted: <span className="text-[#334155] dark:text-[#CBD5E1] font-medium">{new Date(ticket.created_at).toLocaleString()}</span></p>
+                        <p>User: <span className="font-mono text-[#334155] dark:text-[#CBD5E1]">{ticket.user_id}</span></p>
                     </div>
                     <div className="border-t border-gray-100 dark:border-white/10 pt-5 space-y-4">
                         <div>
@@ -122,7 +118,7 @@ function TicketModal({ ticket, onClose, onUpdate }: { ticket: TicketItem; onClos
                                 className="w-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-sm text-[#0F172A] dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/30 resize-none" />
                         </div>
                         <div className="flex gap-3">
-                            <button onClick={() => { onUpdate(ticket.id, status, notes); onClose(); }}
+                            <button onClick={() => { onUpdate(ticket._id, status, notes); onClose(); }}
                                 className="flex-1 bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3 rounded-xl shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] cursor-pointer text-sm transition-all">
                                 Update Ticket
                             </button>
@@ -169,11 +165,9 @@ function OverviewPage({ tickets }: { tickets: TicketItem[] }) {
                     <h3 className="font-bold text-[#0F172A] dark:text-white mb-4 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-[#0369A1] dark:text-[#38bdf8]" />Recent Submissions</h3>
                     <div className="space-y-3">
                         {tickets.slice(0, 5).map(t => (
-                            <div key={t.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={t.image} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
+                            <div key={t._id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                                 <div className="flex-1 min-w-0"><p className="text-sm font-medium text-[#0F172A] dark:text-white truncate">{t.category}</p><p className="text-xs text-[#94A3B8] truncate">{t.description}</p></div>
-                                <div className="shrink-0 flex flex-col items-end gap-1"><PriorityBadge priority={t.priority} /><span className="text-xs text-[#94A3B8]">{relativeTime(t.submittedAt)}</span></div>
+                                <div className="shrink-0 flex flex-col items-end gap-1"><PriorityBadge priority={t.priority} /><span className="text-xs text-[#94A3B8]">{relativeTime(t.created_at)}</span></div>
                             </div>
                         ))}
                     </div>
@@ -222,7 +216,7 @@ function AllTicketsPage({ tickets, onView, deptFilter }: { tickets: TicketItem[]
     const [filterDept, setFilterDept] = useState<string>(deptFilter);
 
     const filtered = tickets.filter(t => {
-        const matchSearch = t.id.toLowerCase().includes(search.toLowerCase()) || t.description.toLowerCase().includes(search.toLowerCase()) || t.category.toLowerCase().includes(search.toLowerCase());
+        const matchSearch = t._id.toLowerCase().includes(search.toLowerCase()) || t.description.toLowerCase().includes(search.toLowerCase()) || t.category.toLowerCase().includes(search.toLowerCase());
         const matchStatus = filterStatus === 'All' || t.status === filterStatus;
         const matchPriority = filterPriority === 'All' || t.priority === filterPriority;
         const matchDept = filterDept === 'All' || t.department === filterDept;
@@ -267,19 +261,17 @@ function AllTicketsPage({ tickets, onView, deptFilter }: { tickets: TicketItem[]
                             {filtered.length === 0
                                 ? <tr><td colSpan={7} className="text-center py-16 text-[#94A3B8]">No tickets match your filters.</td></tr>
                                 : filtered.map(t => (
-                                    <tr key={t.id} className="hover:bg-gray-50/60 dark:hover:bg-white/5 transition-colors">
+                                    <tr key={t._id} className="hover:bg-gray-50/60 dark:hover:bg-white/5 transition-colors">
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3">
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img src={t.image} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-gray-100 dark:border-white/10" />
-                                                <span className="font-mono text-xs font-semibold text-[#0369A1] dark:text-[#38bdf8]">{t.id}</span>
+                                                <span className="font-mono text-xs font-semibold text-[#0369A1] dark:text-[#38bdf8]">{t._id.slice(-6)}</span>
                                             </div>
                                         </td>
                                         <td className="px-5 py-4"><p className="font-medium text-[#0F172A] dark:text-white">{t.category}</p><p className="text-xs text-[#94A3B8]">{t.department}</p></td>
                                         <td className="px-5 py-4"><PriorityBadge priority={t.priority} /></td>
                                         <td className="px-5 py-4 max-w-56"><p className="text-[#334155] dark:text-[#CBD5E1] line-clamp-2 text-xs leading-relaxed">{t.description}</p></td>
                                         <td className="px-5 py-4"><StatusBadge status={t.status} /></td>
-                                        <td className="px-5 py-4 text-xs text-[#94A3B8] whitespace-nowrap">{relativeTime(t.submittedAt)}</td>
+                                        <td className="px-5 py-4 text-xs text-[#94A3B8] whitespace-nowrap">{relativeTime(t.created_at)}</td>
                                         <td className="px-5 py-4">
                                             <button onClick={() => onView(t)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-[#0369A1] dark:text-[#38bdf8] text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors cursor-pointer">
                                                 <Eye className="w-3.5 h-3.5" /> View
@@ -520,7 +512,7 @@ function SettingsPage() {
 export default function AdminDashboard() {
     const { user, role, loading } = useAuth();
     const router = useRouter();
-    const [tickets, setTickets] = useState<TicketItem[]>(MOCK_TICKETS);
+    const [tickets, setTickets] = useState<TicketItem[]>([]);
     const [activePage, setActivePage] = useState<'overview' | 'tickets' | 'departments' | 'settings'>('overview');
     const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null);
     const [deptFilter, setDeptFilter] = useState('All');
@@ -534,6 +526,15 @@ export default function AdminDashboard() {
             }
         }
     }, [user, role, loading, router]);
+
+    useEffect(() => {
+        fetch('http://localhost:8000/api/complaints')
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.data) setTickets(data.data);
+            })
+            .catch(err => console.error("Error fetching tickets:", err));
+    }, []);
 
     if (loading || !user || role !== 'admin') {
         return (
@@ -550,10 +551,20 @@ export default function AdminDashboard() {
         { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
     ] as const;
 
-    const handleUpdateTicket = (id: string, status: Status, notes: string) => {
-        setTickets(prev => prev.map(t => t.id === id ? { ...t, status } : t));
-        console.log('Updated ticket:', id, status, notes);
-        // TODO: PATCH /api/admin/complaints/:id/status
+    const handleUpdateTicket = async (id: string, status: Status, notes: string) => {
+        try {
+            const res = await fetch(`http://localhost:8000/api/admin/complaints/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            if (res.ok) {
+                setTickets(prev => prev.map(t => t._id === id ? { ...t, status } : t));
+                console.log('Updated ticket:', id, status, notes);
+            }
+        } catch (error) {
+            console.error('Error updating ticket status:', error);
+        }
     };
 
     const handleDeptFilter = (dept: string) => { setDeptFilter(dept); setActivePage('tickets'); };
@@ -565,14 +576,8 @@ export default function AdminDashboard() {
             {/* SIDEBAR */}
             <aside className="w-60 shrink-0 flex flex-col bg-white dark:bg-[#0A0F1E] border-r border-gray-100 dark:border-white/10 shadow-sm">
                 <div className="flex items-center gap-3 px-5 py-5 border-b border-gray-100 dark:border-white/10">
-                    <div className="flex items-center justify-center w-9 h-9 rounded-[10px] bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] shadow-[0_4px_12px_rgba(3,105,161,0.3)]">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                            <path d="M12 3L2 8L12 13L22 8L12 3Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M2 13L12 18L22 13" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M2 18L12 23L22 18" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </div>
-                    <div><p className="font-bold text-base text-[#0F172A] dark:text-white leading-none">InfraMind</p><p className="text-xs text-[#94A3B8] mt-0.5">Admin Portal</p></div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="InfraMind Logo" className="h-[74px] w-auto object-contain" />
                 </div>
                 <nav className="flex-1 px-3 py-4 space-y-1">
                     {navItems.map(item => (

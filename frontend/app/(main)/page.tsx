@@ -61,11 +61,11 @@ export default function Home() {
         try {
             const file = fileInputRef.current.files[0];
             const base64Image = await getBase64(file);
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-            const response = await fetch(`${apiUrl}/api/complaints/analyze`, {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+            const response = await fetch(`${apiUrl}/api/complaints`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sessionId, image: base64Image, description }),
+                body: JSON.stringify({ user_id: sessionId, image_url: base64Image, description }),
             });
             if (!response.ok) throw new Error('Failed');
             setIsSuccess(true);
@@ -306,7 +306,8 @@ export default function Home() {
             {/* ── FOOTER ────────────────────────────────────────── */}
             <footer className="w-full py-6 sm:py-8 px-4 sm:px-6 border-t border-gray-100 dark:border-white/5 text-xs sm:text-sm text-[#94A3B8]">
                 <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-                    <span className="font-bold text-base text-[#0F172A] dark:text-white">InfraMind</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="InfraMind Logo" className="h-[40px] w-auto object-contain" />
                     <span>© 2025 InfraMind · Built at HACKMINed</span>
                     <Link href="/admin/dashboard" className="hover:text-[#0369A1] dark:hover:text-[#38bdf8] transition-colors">Admin Portal</Link>
                 </div>

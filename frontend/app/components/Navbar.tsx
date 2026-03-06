@@ -30,16 +30,8 @@ export default function Navbar() {
             <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
                 {/* Logo */}
                 <Link href="/" className="flex items-center gap-3 group outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] rounded-lg shrink-0">
-                    <div className="relative flex items-center justify-center w-9 h-9 rounded-[10px] bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] shadow-[0_4px_12px_rgba(3,105,161,0.3)] group-hover:shadow-[0_4px_20px_rgba(3,105,161,0.5)] transition-shadow duration-300">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M12 3L2 8L12 13L22 8L12 3Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M2 13L12 18L22 13" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M2 18L12 23L22 18" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </div>
-                    <span className="font-bold text-xl tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#0369A1] dark:group-hover:text-[#38bdf8] transition-colors duration-200">
-                        InfraMind
-                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="InfraMind Logo" className="h-[48px] w-auto object-contain drop-shadow-sm group-hover:drop-shadow-md transition-all duration-300" />
                 </Link>
 
                 {/* Desktop Nav Links */}
