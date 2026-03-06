@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 
 const glassCard = "bg-white/70 dark:bg-white/5 backdrop-blur-xl border border-white/60 dark:border-white/10 rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgb(0,0,0,0.25)]";
 
@@ -32,6 +33,7 @@ export default function Home() {
     const [isSuccess, setIsSuccess] = useState(false);
     const [sessionId, setSessionId] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const { user, role } = useAuth();
 
     useEffect(() => {
         let id = localStorage.getItem('infraMindSessionId');
@@ -87,15 +89,33 @@ export default function Home() {
                     </p>
                     <div className="w-full bg-blue-50/60 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-500/20 p-4 rounded-xl mb-5 text-xs sm:text-sm text-[#0369A1] dark:text-[#38bdf8] text-left">
                         <span className="font-semibold block mb-1 text-[#0F172A] dark:text-white">Want to track it?</span>
-                        Create an account to get updates when your issue is resolved.
+                        {user ? "We'll notify you on your dashboard when there's an update." : "Create an account to get updates when your issue is resolved."}
                     </div>
-                    <Link href="/signup" className="w-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3 px-4 rounded-xl text-sm sm:text-base transition-all shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] flex justify-center items-center">
-                        Create Free Account
-                    </Link>
-                    <button onClick={() => { setIsSuccess(false); setImagePreview(null); setDescription(''); }}
-                        className="w-full mt-4 text-[#334155] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white font-medium py-2 text-sm transition-colors">
-                        Report Another Issue
-                    </button>
+                    {user ? (
+                        role === 'admin' ? (
+                            <>
+                                <Link href="/admin/dashboard" className="w-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3 px-4 rounded-xl text-sm sm:text-base transition-all shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] flex justify-center items-center">
+                                    Go to Dashboard
+                                </Link>
+                                <button onClick={() => { setIsSuccess(false); setImagePreview(null); setDescription(''); }} className="w-full mt-4 text-[#334155] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white font-medium py-2 text-sm transition-colors cursor-pointer">
+                                    Report Another Issue
+                                </button>
+                            </>
+                        ) : (
+                            <button onClick={() => { setIsSuccess(false); setImagePreview(null); setDescription(''); }} className="w-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3 px-4 rounded-xl text-sm sm:text-base transition-all shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] flex justify-center items-center cursor-pointer">
+                                Report Another Issue
+                            </button>
+                        )
+                    ) : (
+                        <>
+                            <Link href="/signup" className="w-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3 px-4 rounded-xl text-sm sm:text-base transition-all shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] flex justify-center items-center">
+                                Create Free Account
+                            </Link>
+                            <button onClick={() => { setIsSuccess(false); setImagePreview(null); setDescription(''); }} className="w-full mt-4 text-[#334155] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white font-medium py-2 text-sm transition-colors cursor-pointer">
+                                Report Another Issue
+                            </button>
+                        </>
+                    )}
                 </div>
             </main>
         );
@@ -121,9 +141,21 @@ export default function Home() {
                             Take a quick photo and our AI will route the ticket to the right team — anonymously, no signup needed.
                         </p>
                         <div className="flex flex-col xs:flex-row gap-3 justify-center lg:justify-start mb-8 lg:mb-0">
-                            <Link href="/signup" className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_16px_rgba(3,105,161,0.4)] transition-all text-center">
-                                Create Free Account
-                            </Link>
+                            {user ? (
+                                role === 'admin' ? (
+                                    <Link href="/admin/dashboard" className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_16px_rgba(3,105,161,0.4)] transition-all text-center">
+                                        Go to Dashboard
+                                    </Link>
+                                ) : (
+                                    <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_16px_rgba(3,105,161,0.4)] transition-all text-center cursor-pointer">
+                                        Report an Issue
+                                    </button>
+                                )
+                            ) : (
+                                <Link href="/signup" className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_16px_rgba(3,105,161,0.4)] transition-all text-center">
+                                    Create Free Account
+                                </Link>
+                            )}
                             <Link href="#how-it-works" className="px-5 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white/50 dark:bg-white/5 text-[#0F172A] dark:text-white text-sm font-semibold hover:bg-white dark:hover:bg-white/10 transition-all text-center">
                                 How It Works ↓
                             </Link>
@@ -182,10 +214,12 @@ export default function Home() {
                                     className="w-full relative group/btn overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white font-semibold py-3.5 px-6 rounded-xl transition-all shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] flex items-center justify-center gap-2 text-sm cursor-pointer">
                                     {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" />Analyzing...</> : <><Send className="w-4 h-4" />Submit Ticket</>}
                                 </button>
-                                <p className="text-center text-xs text-[#94A3B8]">
-                                    Have an account?{' '}
-                                    <Link href="/login" className="text-[#0369A1] dark:text-[#38bdf8] hover:underline font-medium">Login to track</Link>
-                                </p>
+                                {!user && (
+                                    <p className="text-center text-xs text-[#94A3B8]">
+                                        Have an account?{' '}
+                                        <Link href="/login" className="text-[#0369A1] dark:text-[#38bdf8] hover:underline font-medium">Login to track</Link>
+                                    </p>
+                                )}
                             </form>
                         </div>
                     </div>
@@ -244,8 +278,26 @@ export default function Home() {
                         <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white mb-3">Ready to get started?</h2>
                         <p className="text-sm sm:text-base text-[#334155] dark:text-[#94A3B8] mb-8 max-w-sm mx-auto leading-relaxed">Report issues in seconds. Track them in real-time. All powered by AI.</p>
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                            <Link href="/signup" className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] transition-all text-center">Create Free Account</Link>
-                            <Link href="/login" className="px-6 py-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white/50 dark:bg-white/5 text-[#0F172A] dark:text-white text-sm font-semibold hover:bg-white dark:hover:bg-white/10 transition-all text-center">Login to Dashboard</Link>
+                            {user ? (
+                                role === 'admin' ? (
+                                    <Link href="/admin/dashboard" className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] transition-all text-center">
+                                        Go to Dashboard
+                                    </Link>
+                                ) : (
+                                    <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] transition-all text-center cursor-pointer">
+                                        Report an Issue
+                                    </button>
+                                )
+                            ) : (
+                                <>
+                                    <Link href="/signup" className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_4px_12px_rgba(3,105,161,0.3)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)] transition-all text-center">
+                                        Create Free Account
+                                    </Link>
+                                    <Link href="/login" className="px-6 py-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white/50 dark:bg-white/5 text-[#0F172A] dark:text-white text-sm font-semibold hover:bg-white dark:hover:bg-white/10 transition-all text-center">
+                                        Login to Dashboard
+                                    </Link>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

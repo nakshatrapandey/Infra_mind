@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
     LayoutDashboard, Ticket, Building2, Settings, LogOut,
@@ -9,6 +9,11 @@ import {
     Shield, Sun, Moon, Download, Trash2, User,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
+import { useAuth } from '@/context/AuthContext';
+import { auth, db } from '@/lib/firebase';
+import { signOut } from 'firebase/auth';
+import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 
 // ─── TYPES ──────────────────────────────────────────────────
 type Status = 'Open' | 'In Progress' | 'Resolved';
@@ -32,9 +37,6 @@ const MOCK_TICKETS: TicketItem[] = [
 ];
 
 const DEPARTMENTS = ['Electrical', 'Civil', 'Housekeeping', 'IT', 'Grounds'];
-
-// Admin email shown in sidebar — will come from auth context (Person 3) when integrated
-const ADMIN_EMAIL = 'admin@msrit.edu';
 
 // ─── HELPERS ────────────────────────────────────────────────
 const priorityConfig: Record<Priority, { bg: string; text: string; dot: string }> = {
@@ -329,12 +331,42 @@ function DepartmentsPage({ tickets, onFilterDept }: { tickets: TicketItem[]; onF
 
 // ─── SETTINGS ────────────────────────────────────────────────
 function SettingsPage() {
-    const adminEmail = ADMIN_EMAIL;
+    const { user } = useAuth();
+    const adminEmail = user?.email || 'admin@msrit.edu';
     const { theme, setTheme } = useTheme();
     const [notifications, setNotifications] = useState({ email: true, highPriority: true, resolved: false });
     const [autoAssign, setAutoAssign] = useState(true);
     const [slaHours, setSlaHours] = useState({ High: 4, Medium: 24, Low: 72 });
     const [saved, setSaved] = useState(false);
+
+    // Team Invite State
+    const [inviteEmail, setInviteEmail] = useState('');
+    const [inviteStatus, setInviteStatus] = useState('');
+    const [isInviting, setIsInviting] = useState(false);
+
+    const handleInviteAdmin = async () => {
+        if (!inviteEmail) return;
+        setIsInviting(true);
+        setInviteStatus('Locating user...');
+        try {
+            const q = query(collection(db, 'users'), where("email", "==", inviteEmail));
+            const querySnapshot = await getDocs(q);
+            if (querySnapshot.empty) {
+                setInviteStatus("User not found. They must register first.");
+            } else {
+                querySnapshot.forEach(async (docSnap) => {
+                    await updateDoc(doc(db, 'users', docSnap.id), { role: 'admin' });
+                });
+                setInviteStatus("Success! User promoted to Admin.");
+                setInviteEmail('');
+            }
+        } catch (err) {
+            console.error(err);
+            setInviteStatus("Error promoting user.");
+        }
+        setIsInviting(false);
+        setTimeout(() => setInviteStatus(''), 4000);
+    };
 
     const handleSave = () => {
         setSaved(true);
@@ -350,13 +382,43 @@ function SettingsPage() {
 
     const cards = [
         {
+            title: 'Team Management', icon: <Users className="w-5 h-5" />, content: (
+                <div className="space-y-4">
+                    <div>
+                        <p className="text-sm font-medium text-[#0F172A] dark:text-white">Invite Administrator</p>
+                        <p className="text-xs text-[#94A3B8] mb-3">Elevate an existing user's role to Administrator. Users must create an account first.</p>
+                        <div className="flex gap-2">
+                            <input
+                                type="email"
+                                value={inviteEmail}
+                                onChange={(e) => setInviteEmail(e.target.value)}
+                                placeholder="colleague@university.edu"
+                                className="flex-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-2 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0369A1]/20"
+                            />
+                            <button
+                                onClick={handleInviteAdmin}
+                                disabled={!inviteEmail || isInviting}
+                                className="px-5 py-2 bg-[#0369A1] hover:bg-[#0284c7] text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                                {isInviting ? 'Inviting...' : 'Promote'}
+                            </button>
+                        </div>
+                        {inviteStatus && (
+                            <p className={`text-xs mt-2 font-medium ${inviteStatus.includes('Error') || inviteStatus.includes('not found') ? 'text-red-500' : 'text-green-500'}`}>
+                                {inviteStatus}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )
+        },
+        {
             title: 'Admin Profile', icon: <User className="w-5 h-5" />, content: (
                 <div className="space-y-3">
                     <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] flex items-center justify-center text-white font-bold text-sm">A</div>
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] flex items-center justify-center text-white font-bold text-sm">{adminEmail.charAt(0).toUpperCase()}</div>
                         <div><p className="text-sm font-semibold text-[#0F172A] dark:text-white">Administrator</p><p className="text-xs text-[#94A3B8]">{adminEmail}</p></div>
                     </div>
-                    <p className="text-xs text-[#94A3B8]">To change credentials, update the <code className="bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-[#0369A1] dark:text-[#38bdf8]">ADMIN_CREDENTIALS</code> constant in the codebase or integrate Firebase Auth.</p>
                 </div>
             ),
         },
@@ -456,10 +518,30 @@ function SettingsPage() {
 
 // ─── MAIN DASHBOARD ──────────────────────────────────────────
 export default function AdminDashboard() {
+    const { user, role, loading } = useAuth();
+    const router = useRouter();
     const [tickets, setTickets] = useState<TicketItem[]>(MOCK_TICKETS);
     const [activePage, setActivePage] = useState<'overview' | 'tickets' | 'departments' | 'settings'>('overview');
     const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null);
     const [deptFilter, setDeptFilter] = useState('All');
+
+    useEffect(() => {
+        if (!loading) {
+            if (!user) {
+                router.push('/login');
+            } else if (role !== 'admin') {
+                router.push('/');
+            }
+        }
+    }, [user, role, loading, router]);
+
+    if (loading || !user || role !== 'admin') {
+        return (
+            <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-[#0F172A]">
+                <RefreshCw className="w-8 h-8 animate-spin text-[#0369A1]" />
+            </div>
+        );
+    }
 
     const navItems = [
         { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
@@ -506,12 +588,17 @@ export default function AdminDashboard() {
                 </nav>
                 <div className="px-3 py-4 border-t border-gray-100 dark:border-white/10 space-y-1">
                     <div className="flex items-center gap-3 px-3 py-2.5">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] flex items-center justify-center text-white text-xs font-bold shrink-0">A</div>
-                        <div className="min-w-0"><p className="text-sm font-semibold text-[#0F172A] dark:text-white truncate">Admin</p><p className="text-xs text-[#94A3B8] truncate">{ADMIN_EMAIL}</p></div>
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0369A1] to-[#0ea5e9] flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {user?.displayName?.charAt(0).toUpperCase() || 'A'}
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#0F172A] dark:text-white truncate">{user?.displayName || 'Admin'}</p>
+                            <p className="text-xs text-[#94A3B8] truncate">{user?.email || 'admin@msrit.edu'}</p>
+                        </div>
                     </div>
-                    <Link href="/" className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer">
+                    <button onClick={async () => { await signOut(auth); router.push('/'); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer">
                         <LogOut className="w-4 h-4" /> Logout
-                    </Link>
+                    </button>
                 </div>
             </aside>
 

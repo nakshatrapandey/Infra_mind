@@ -3,13 +3,17 @@
 import React from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { Sun, Moon, UserCircle, LogIn } from 'lucide-react';
+import { Sun, Moon, UserCircle, LogIn, LayoutDashboard, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { auth } from '@/lib/firebase';
+import { signOut } from 'firebase/auth';
 
 export default function Navbar() {
     const { theme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const { user, role, loading } = useAuth();
 
     useEffect(() => {
         setMounted(true);
@@ -20,8 +24,8 @@ export default function Navbar() {
 
     return (
         <nav className={`fixed top-0 w-full z-50 border-b border-white/20 dark:border-white/5 transition-all duration-300 px-6 py-3 ${scrolled
-                ? 'bg-white/80 dark:bg-[#0A0F1E]/90 backdrop-blur-lg shadow-sm'
-                : 'bg-white/60 dark:bg-[#0A0F1E]/70 backdrop-blur-md'
+            ? 'bg-white/80 dark:bg-[#0A0F1E]/90 backdrop-blur-lg shadow-sm'
+            : 'bg-white/60 dark:bg-[#0A0F1E]/70 backdrop-blur-md'
             }`}>
             <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
                 {/* Logo */}
@@ -46,23 +50,47 @@ export default function Navbar() {
 
                 {/* Right-side actions */}
                 <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    {/* Login */}
-                    <Link
-                        href="/login"
-                        className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium text-[#334155] dark:text-[#94A3B8] hover:text-[#0369A1] dark:hover:text-[#38bdf8] border border-transparent hover:border-gray-200 dark:hover:border-white/10 hover:bg-white/50 dark:hover:bg-white/5 transition-all duration-200"
-                    >
-                        <LogIn className="w-4 h-4" />
-                        Login
-                    </Link>
-
-                    {/* Sign Up */}
-                    <Link
-                        href="/signup"
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_2px_8px_rgba(3,105,161,0.3)] hover:shadow-[0_4px_14px_rgba(3,105,161,0.4)] transition-all duration-200"
-                    >
-                        <UserCircle className="w-4 h-4" />
-                        <span className="hidden sm:inline">Sign Up</span>
-                    </Link>
+                    {/* Auth Actions */}
+                    {!loading && (
+                        user ? (
+                            <>
+                                {role === 'admin' && (
+                                    <Link
+                                        href="/admin/dashboard"
+                                        className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium text-[#334155] dark:text-[#94A3B8] hover:text-[#0369A1] dark:hover:text-[#38bdf8] border border-transparent hover:border-gray-200 dark:hover:border-white/10 hover:bg-white/50 dark:hover:bg-white/5 transition-all duration-200"
+                                    >
+                                        <LayoutDashboard className="w-4 h-4" />
+                                        Dashboard
+                                    </Link>
+                                )}
+                                <button
+                                    onClick={() => signOut(auth)}
+                                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white text-sm font-semibold shadow-[0_2px_8px_rgba(239,68,68,0.3)] hover:shadow-[0_4px_14px_rgba(239,68,68,0.4)] transition-all duration-200 cursor-pointer"
+                                    title="Sign Out"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                    <span className="hidden sm:inline">Logout</span>
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <Link
+                                    href="/login"
+                                    className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium text-[#334155] dark:text-[#94A3B8] hover:text-[#0369A1] dark:hover:text-[#38bdf8] border border-transparent hover:border-gray-200 dark:hover:border-white/10 hover:bg-white/50 dark:hover:bg-white/5 transition-all duration-200"
+                                >
+                                    <LogIn className="w-4 h-4" />
+                                    Login
+                                </Link>
+                                <Link
+                                    href="/signup"
+                                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white text-sm font-semibold shadow-[0_2px_8px_rgba(3,105,161,0.3)] hover:shadow-[0_4px_14px_rgba(3,105,161,0.4)] transition-all duration-200"
+                                >
+                                    <UserCircle className="w-4 h-4" />
+                                    <span className="hidden sm:inline">Sign Up</span>
+                                </Link>
+                            </>
+                        )
+                    )}
 
                     {/* Dark Mode Toggle */}
                     {mounted && (
