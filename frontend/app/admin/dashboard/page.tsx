@@ -6,7 +6,7 @@ import {
     LayoutDashboard, Ticket, Building2, Settings, LogOut,
     Search, Eye, CheckCircle2, Clock4, AlertTriangle,
     RefreshCw, ChevronDown, Bell, TrendingUp, Users, X,
-    Shield, Sun, Moon, Download, Trash2, User,
+    Shield, Sun, Moon, Download, Trash2, User, Zap,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAuth } from '@/context/AuthContext';
@@ -321,6 +321,89 @@ function DepartmentsPage({ tickets, onFilterDept }: { tickets: TicketItem[]; onF
     );
 }
 
+// ─── SUBSCRIPTIONS ──────────────────────────────────────────
+function SubscriptionsPage() {
+    const plans = [
+        {
+            name: 'Free',
+            price: '₹0',
+            period: '/mo',
+            features: ['50 complaints / mo', 'Basic AI classification', 'Email support', '7-day ticket history'],
+            colors: 'from-slate-400 to-slate-600',
+            button: 'Current Plan',
+            current: true
+        },
+        {
+            name: 'Pro',
+            price: '₹999',
+            period: '/mo',
+            features: ['Unlimited complaints', 'Advanced AI Engine', '24/7 Priority support', 'Full analytics history', 'Custom SLA configs'],
+            colors: 'from-[#0369A1] to-[#0ea5e9]',
+            button: 'Upgrade to Pro',
+            popular: true
+        },
+        {
+            name: 'Enterprise',
+            price: '₹4,999',
+            period: '/mo',
+            features: ['Multi-campus support', 'Dedicated AI clusters', 'On-premise deployment', 'API access (Webhooks)', 'White-label interface'],
+            colors: 'from-[#6366f1] to-[#8b5cf6]',
+            button: 'Contact Sales'
+        }
+    ];
+
+    return (
+        <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {plans.map((plan, i) => (
+                    <div key={plan.name} className={`relative bg-white dark:bg-white/5 border rounded-3xl p-8 flex flex-col transition-all overflow-hidden ${plan.popular ? 'border-[#0369A1] dark:border-[#38bdf8] shadow-xl md:scale-105 z-10' : 'border-gray-100 dark:border-white/10 shadow-sm'}`}>
+                        {plan.popular && (
+                            <div className="absolute top-0 right-0">
+                                <div className="bg-[#0369A1] text-[10px] font-bold uppercase tracking-widest text-white px-4 py-1.5 rounded-bl-xl">
+                                    Most Popular
+                                </div>
+                            </div>
+                        )}
+                        <div className={`w-12 h-12 rounded-2xl mb-6 bg-gradient-to-br ${plan.colors} flex items-center justify-center text-white shadow-lg`}>
+                            <Zap className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-xl font-bold text-[#0F172A] dark:text-white mb-1">{plan.name}</h3>
+                        <div className="flex items-baseline gap-1 mb-8">
+                            <span className="text-3xl font-black text-[#0F172A] dark:text-white tracking-tight">{plan.price}</span>
+                            <span className="text-sm text-[#94A3B8] font-medium">{plan.period}</span>
+                        </div>
+                        <div className="space-y-4 mb-10 flex-1">
+                            {plan.features.map(f => (
+                                <div key={f} className="flex items-center gap-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
+                                    <CheckCircle2 className="w-4 h-4 text-[#0369A1] dark:text-[#38bdf8] shrink-0" />
+                                    <span>{f}</span>
+                                </div>
+                            ))}
+                        </div>
+                        <button disabled={plan.current} className={`w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer ${plan.current ? 'bg-gray-100 dark:bg-white/10 text-gray-400 cursor-default' : plan.popular ? 'bg-gradient-to-r from-[#0369A1] to-[#0ea5e9] text-white shadow-[0_4px_12px_rgba(3,105,161,0.25)] hover:shadow-[0_6px_20px_rgba(3,105,161,0.4)]' : 'border border-gray-200 dark:border-white/10 text-[#334155] dark:text-[#94A3B8] hover:bg-gray-50 dark:hover:bg-white/5'}`}>
+                            {plan.button}
+                        </button>
+                    </div>
+                ))}
+            </div>
+            <div className="bg-[#f0f9ff]/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-500/20 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+                <div className="flex items-center gap-4 text-center md:text-left">
+                    <div className="p-3 rounded-xl bg-white dark:bg-white/5 border border-blue-100 dark:border-white/10 shadow-sm text-[#0369A1] dark:text-[#38bdf8]">
+                        <Shield className="w-6 h-6" />
+                    </div>
+                    <div>
+                        <h4 className="text-sm font-bold text-[#0F172A] dark:text-white mb-0.5">Secure Razorpay Integration</h4>
+                        <p className="text-xs text-[#94A3B8]">Payments are secured by 256-bit SSL encryption.</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-6 opacity-40 grayscale select-none">
+                    <span className="text-[10px] font-bold tracking-widest text-[#94A3B8] uppercase">UPI · CARDS · NETBANKING</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // ─── SETTINGS ────────────────────────────────────────────────
 function SettingsPage() {
     const { user } = useAuth();
@@ -513,7 +596,7 @@ export default function AdminDashboard() {
     const { user, role, loading } = useAuth();
     const router = useRouter();
     const [tickets, setTickets] = useState<TicketItem[]>([]);
-    const [activePage, setActivePage] = useState<'overview' | 'tickets' | 'departments' | 'settings'>('overview');
+    const [activePage, setActivePage] = useState<'overview' | 'tickets' | 'departments' | 'subscriptions' | 'settings'>('overview');
     const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null);
     const [deptFilter, setDeptFilter] = useState('All');
 
@@ -548,6 +631,7 @@ export default function AdminDashboard() {
         { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
         { id: 'tickets', label: 'All Tickets', icon: <Ticket className="w-4 h-4" />, badge: tickets.filter(t => t.status === 'Open').length },
         { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'subscriptions', label: 'Subscriptions', icon: <Zap className="w-4 h-4" /> },
         { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
     ] as const;
 
@@ -623,6 +707,7 @@ export default function AdminDashboard() {
                     {activePage === 'overview' && <OverviewPage tickets={tickets} />}
                     {activePage === 'tickets' && <AllTicketsPage tickets={tickets} onView={setSelectedTicket} deptFilter={deptFilter} />}
                     {activePage === 'departments' && <DepartmentsPage tickets={tickets} onFilterDept={handleDeptFilter} />}
+                    {activePage === 'subscriptions' && <SubscriptionsPage />}
                     {activePage === 'settings' && <SettingsPage />}
                 </main>
             </div>
