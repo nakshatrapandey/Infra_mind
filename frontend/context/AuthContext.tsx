@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import { isAdminEmail } from '@/lib/auth-roles';
 
 interface AuthContextType {
     user: User | null;
@@ -30,13 +31,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (auth?.currentUser && db) {
             try {
                 const userDoc = await getDoc(doc(db, 'users', auth.currentUser.uid));
-                if (userDoc.exists()) {
+                if (userDoc.exists() && userDoc.data().role) {
                     setRole(userDoc.data().role as 'admin' | 'student');
+                } else if (isAdminEmail(auth.currentUser.email)) {
+                    setRole('admin');
                 } else {
                     setRole('student');
                 }
             } catch (error) {
                 console.error("Error refreshing user role:", error);
+                if (isAdminEmail(auth.currentUser.email)) {
+                    setRole('admin');
+                }
             }
         }
     };
@@ -48,37 +54,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            // Only show loading if we are transitioning to a user or if it's the initial load
-            if (!currentUser && user) {
-                // User logged out
+            if (!currentUser) {
+                // User logged out or no user
                 setUser(null);
                 setRole(null);
                 setLoading(false);
                 return;
             }
 
-            if (currentUser) {
-                setUser(currentUser);
-                if (db) {
-                    try {
-                        const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-                        if (userDoc.exists()) {
-                            setRole(userDoc.data().role as 'admin' | 'student');
-                        } else {
-                            // Default to student if no doc yet (login/signup will fix)
-                            setRole('student');
-                        }
-                    } catch (error) {
-                        console.error("Error fetching user role:", error);
-                        setRole('student');
+            // New user detected — set loading to true while we resolve their role
+            setLoading(true);
+            setUser(currentUser);
+
+            // Resolve role
+            let resolvedRole: 'admin' | 'student' = isAdminEmail(currentUser.email) ? 'admin' : 'student';
+
+            if (db) {
+                try {
+                    const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
+                    if (userDoc.exists() && userDoc.data().role) {
+                        resolvedRole = userDoc.data().role as 'admin' | 'student';
                     }
-                } else {
-                    setRole('student');
+                } catch (error) {
+                    console.error("Error fetching user role:", error);
+                    // Keep the email-based role as fallback
                 }
-            } else {
-                setUser(null);
-                setRole(null);
             }
+
+            setRole(resolvedRole);
             setLoading(false);
         });
 

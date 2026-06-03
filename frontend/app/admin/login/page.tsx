@@ -8,6 +8,7 @@ import { auth, db, googleProvider } from '@/lib/firebase';
 import { signInWithEmailAndPassword, signOut, signInWithPopup } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
+import { isAdminEmail } from '@/lib/auth-roles';
 
 const glassCard = "bg-white/70 dark:bg-white/5 backdrop-blur-xl border border-white/60 dark:border-white/10 rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgb(0,0,0,0.25)]";
 
@@ -39,9 +40,9 @@ export default function AdminLoginPage() {
             const userCredential = await signInWithEmailAndPassword(auth, email, password);
             if (userCredential.user) {
                 const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
-                const role = userDoc.exists() ? userDoc.data().role : 'student';
+                const role = userDoc.exists() ? userDoc.data().role : null;
 
-                if (role !== 'admin') {
+                if (role !== 'admin' && !isAdminEmail(userCredential.user.email)) {
                     await signOut(auth);
                     setErrorMsg('Access Denied. This account does not have Administrator privileges.');
                     setIsSubmitting(false);
@@ -67,10 +68,21 @@ export default function AdminLoginPage() {
             const user = result.user;
 
             if (user) {
-                const userDocRef = doc(db, 'users', user.uid);
-                const userDoc = await getDoc(userDocRef);
+                let isAdmin = isAdminEmail(user.email);
 
-                if (!userDoc.exists() || userDoc.data().role !== 'admin') {
+                if (!isAdmin && db) {
+                    try {
+                        const userDocRef = doc(db, 'users', user.uid);
+                        const userDoc = await getDoc(userDocRef);
+                        if (userDoc.exists() && userDoc.data().role === 'admin') {
+                            isAdmin = true;
+                        }
+                    } catch (firestoreErr) {
+                        console.warn("Firestore check failed, falling back to email check:", firestoreErr);
+                    }
+                }
+
+                if (!isAdmin) {
                     await signOut(auth);
                     setErrorMsg('Access Denied. This Google account is not registered as an Administrator.');
                     setIsSubmitting(false);
@@ -85,7 +97,7 @@ export default function AdminLoginPage() {
             if (error.code === 'auth/popup-closed-by-user') {
                 setErrorMsg('Sign-in cancelled.');
             } else {
-                setErrorMsg('Google Sign-In failed.');
+                setErrorMsg('Google Sign-In failed: ' + error.message);
             }
             setIsSubmitting(false);
         }
